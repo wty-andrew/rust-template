@@ -1,67 +1,64 @@
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    flake-parts.url = "github:hercules-ci/flake-parts";
+    flake-utils.url = "github:numtide/flake-utils";
   };
 
   outputs =
-    inputs:
-    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
-      perSystem =
-        { pkgs, system, ... }:
-        with pkgs;
-        let
-          nativeBuildInputs = [
-            clang
-            lld
-            pkg-config
-            ((rust-bin.fromRustupToolchainFile ./rust-toolchain.toml).override {
-              targets = [ "wasm32-unknown-unknown" ];
-            })
-            wasm-bindgen-cli_0_2_108 # need to match the version used by bevy
-          ];
+    {
+      nixpkgs,
+      rust-overlay,
+      flake-utils,
+      ...
+    }:
+    flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
+      system:
+      let
+        overlays = [ (import rust-overlay) ];
+        pkgs = import nixpkgs {
+          inherit system overlays;
+        };
+        systemShell = import ./nix/shell.nix { inherit pkgs; };
+        rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+        rustPlatform = pkgs.makeRustPlatform {
+          cargo = rustToolchain;
+          rustc = rustToolchain;
+        };
+      in
+      {
+        packages = rec {
+          default = native;
 
-          # https://github.com/bevyengine/bevy/blob/main/docs/linux_dependencies.md#nix
-          buildInputs = [
-            alsa-lib
-            vulkan-loader
-            vulkan-tools
-            libudev-zero
-            libx11
-            libxcursor
-            libxi
-            libxrandr
-            libxkbcommon
-            wayland
-          ];
-        in
-        {
-          # https://github.com/hercules-ci/flake-parts/issues/106
-          _module.args.pkgs = import inputs.nixpkgs {
-            inherit system;
-            overlays = [ (import inputs.rust-overlay) ];
+          native = pkgs.callPackage ./nix/native.nix {
+            inherit rustPlatform rustToolchain;
+            inherit (systemShell) buildInputs;
+
+            runtimeLibraryPath = systemShell.LD_LIBRARY_PATH;
           };
 
-          packages.default = callPackage ./default.nix {
-            inherit nativeBuildInputs buildInputs;
-          };
-
-          devShells.default = mkShell {
-            inherit nativeBuildInputs;
-            buildInputs = buildInputs ++ [ rust-analyzer ];
-
-            LD_LIBRARY_PATH = lib.makeLibraryPath buildInputs;
+          wasm = pkgs.callPackage ./nix/wasm.nix {
+            inherit rustPlatform rustToolchain;
           };
         };
-    };
+
+        devShells.default =
+          with pkgs;
+          mkShell {
+            inputsFrom = [ systemShell ];
+
+            packages = [
+              rustToolchain
+              rust-analyzer
+              vulkan-tools
+            ];
+
+            RUST_SRC_PATH = "${rustToolchain}/lib/rustlib/src/rust/library";
+            inherit (systemShell) LD_LIBRARY_PATH;
+          };
+      }
+    );
 }

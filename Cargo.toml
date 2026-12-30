@@ -1,13 +1,18 @@
 [package]
-name = "sandbox"
+name = "bevy_template"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+dev = ["bevy/dev", "bevy/hotpatching"]
+
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
+debug = false
 
 [profile.release]
 codegen-units = 1
@@ -19,7 +24,4 @@ opt-level = "s"
 strip = "debuginfo"
 
 [dependencies]
-bevy = { version = "0.18.1", features = ["wayland"] }
-
-[dev-dependencies]
-bevy_dylib = "0.18.1"
+bevy = { version = "0.20.1", features = ["webgpu"] }

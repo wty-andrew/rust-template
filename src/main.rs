@@ -1,27 +1,40 @@
-use bevy::prelude::*;
+use bevy::{asset::AssetMetaCheck, prelude::*};
 
 fn main() {
-    App::new()
-        .insert_resource(ClearColor(Color::NONE))
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            #[cfg(target_arch = "wasm32")]
-            primary_window: Some(Window {
-                fit_canvas_to_parent: true,
-                canvas: Some("#bevy".to_owned()),
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    fit_canvas_to_parent: true,
+                    canvas: Some("#bevy".to_owned()),
+                    // Keeps browser shortcuts working while the canvas has focus.
+                    prevent_default_event_handling: false,
+                    ..default()
+                }),
+                ..default()
+            })
+            .set(AssetPlugin {
+                // Avoids extra request for every asset on the web.
+                meta_check: AssetMetaCheck::Never,
                 ..default()
             }),
-            ..default()
-        }))
-        .add_systems(Startup, setup)
-        .add_systems(Update, quit)
-        .run();
+    )
+    .add_systems(Startup, setup);
+
+    // Exiting on the web only freezes the canvas until the page is reloaded.
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_systems(Update, quit);
+
+    app.run();
 }
 
-fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
-    commands.spawn(Sprite::from_image(asset_server.load("sprites/bevy.png")));
+    commands.spawn(Text2d::new("Hello Bevy"));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn quit(keys: Res<ButtonInput<KeyCode>>, mut writer: MessageWriter<AppExit>) {
     if keys.just_pressed(KeyCode::Escape) {
         writer.write(AppExit::Success);

@@ -4,14 +4,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App</title>
+  <title>Bevy Template</title>
+  <style>
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    #bevy {
+      display: block;
+      outline: none;
+    }
+  </style>
 </head>
 
 <body>
-  <canvas id="bevy" width="1280" height="720"></canvas>
+  <canvas id="bevy"></canvas>
 
   <script type="module">
-    import init from './sandbox.js'
+    import init from './main.js'
 
     init().catch((error) => {
       if (!error.message.startsWith("Using exceptions for control flow, don't mind me. This isn't actually an error!")) {

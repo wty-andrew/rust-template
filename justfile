@@ -3,7 +3,7 @@ default:
   @just --list --unsorted
 
 dev:
-  @cargo watch -x 'run --features=bevy/dynamic_linking'
+  @BEVY_ASSET_ROOT="." dx serve --hot-patch --features dev
 
 lint:
   @cargo clippy
@@ -15,24 +15,19 @@ check:
   @cargo check
 
 build:
-  @cargo build --features=bevy/dynamic_linking
+  @cargo build --release
 
 build-wasm:
   @cargo build --profile wasm-release --target wasm32-unknown-unknown
   @wasm-bindgen \
-    --out-name sandbox \
+    --out-name main \
     --out-dir web \
     --target web \
-    target/wasm32-unknown-unknown/wasm-release/sandbox.wasm
+    target/wasm32-unknown-unknown/wasm-release/bevy_template.wasm
+  @wasm-opt -Os -o web/main_bg.wasm web/main_bg.wasm
 
 test:
   @cargo test
-
-run:
-  @cargo run --features=bevy/dynamic_linking
-
-run-example $name:
-  @cargo run --features=bevy/dynamic_linking --example $name
 
 clean:
   @cargo clean
